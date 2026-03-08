@@ -1,0 +1,197 @@
+import { Component, OnDestroy, OnInit, inject, signal, computed } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { Subject, takeUntil, switchMap, interval, tap } from 'rxjs';
+import { SessionDetail, SessionQuestion, SessionService } from '../../services/session.service';
+import { CodeEditorComponent } from '../../components/code-editor/code-editor.component';
+import { DatePipe, NgClass } from '@angular/common';
+
+@Component({
+  selector: 'app-session',
+  imports: [CodeEditorComponent, DatePipe, NgClass],
+  templateUrl: './session.component.html',
+  styleUrl: './session.component.scss',
+})
+export class SessionComponent implements OnInit, OnDestroy {
+  private readonly route = inject(ActivatedRoute);
+  private readonly sessionService = inject(SessionService);
+  private readonly destroy$ = new Subject<void>();
+
+  readonly session = signal<SessionDetail | null>(null);
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+  readonly currentQuestionIndex = signal(0);
+  readonly submitting = signal(false);
+
+  /** Réponses locales du candidat (index par questionId) */
+  readonly answers = signal<Record<number, string>>({});
+
+  /** Temps restant en secondes */
+  readonly remainingSeconds = signal<number | null>(null);
+
+  readonly currentQuestion = computed(() => {
+    const s = this.session();
+    if (!s) return null;
+    return s.questions[this.currentQuestionIndex()] ?? null;
+  });
+
+  readonly progress = computed(() => {
+    const s = this.session();
+    if (!s) return 0;
+    const answered = Object.keys(this.answers()).length;
+    return Math.round((answered / s.questions.length) * 100);
+  });
+
+  readonly formattedTime = computed(() => {
+    const secs = this.remainingSeconds();
+    if (secs === null) return null;
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  });
+
+  private timerInterval: ReturnType<typeof setInterval> | null = null;
+  private token = '';
+
+  ngOnInit(): void {
+    this.token = this.route.snapshot.paramMap.get('token') ?? '';
+    if (!this.token) {
+      this.error.set('Token de session manquant');
+      this.loading.set(false);
+      return;
+    }
+    this.loadSession();
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+    this.stopTimer();
+  }
+
+  startQuiz(): void {
+    this.loading.set(true);
+    this.sessionService.startSession(this.token)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (detail) => {
+          this.session.set(detail);
+          this.initAnswers(detail);
+          this.startTimer(detail);
+          this.loading.set(false);
+        },
+        error: (err) => {
+          this.error.set(err.error?.detail ?? 'Erreur lors du démarrage');
+          this.loading.set(false);
+        },
+      });
+  }
+
+  goToQuestion(index: number): void {
+    const s = this.session();
+    if (!s || index < 0 || index >= s.questions.length) return;
+    this.saveCurrentAnswer();
+    this.currentQuestionIndex.set(index);
+  }
+
+  nextQuestion(): void {
+    this.goToQuestion(this.currentQuestionIndex() + 1);
+  }
+
+  previousQuestion(): void {
+    this.goToQuestion(this.currentQuestionIndex() - 1);
+  }
+
+  onAnswerChange(questionId: number, value: string): void {
+    this.answers.update(prev => ({ ...prev, [questionId]: value }));
+  }
+
+  saveCurrentAnswer(): void {
+    const q = this.currentQuestion();
+    if (!q) return;
+    const answer = this.answers()[q.questionId];
+    if (answer === undefined || answer === null) return;
+
+    this.sessionService.submitAnswer(this.token, q.questionId, answer)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe();
+  }
+
+  completeQuiz(): void {
+    this.saveCurrentAnswer();
+    this.submitting.set(true);
+
+    this.sessionService.completeSession(this.token)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (detail) => {
+          this.session.set(detail);
+          this.stopTimer();
+          this.submitting.set(false);
+        },
+        error: (err) => {
+          this.error.set(err.error?.detail ?? 'Erreur lors de la finalisation');
+          this.submitting.set(false);
+        },
+      });
+  }
+
+  isQuestionAnswered(questionId: number): boolean {
+    const answer = this.answers()[questionId];
+    return !!answer && answer.trim().length > 0;
+  }
+
+  private loadSession(): void {
+    this.sessionService.getSession(this.token)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (detail) => {
+          this.session.set(detail);
+          this.initAnswers(detail);
+          if (detail.status === 'in_progress') {
+            this.startTimer(detail);
+          }
+          this.loading.set(false);
+        },
+        error: (err) => {
+          this.error.set(err.error?.detail ?? 'Session introuvable');
+          this.loading.set(false);
+        },
+      });
+  }
+
+  private initAnswers(detail: SessionDetail): void {
+    const existing: Record<number, string> = {};
+    for (const q of detail.questions) {
+      if (q.candidateAnswer) {
+        existing[q.questionId] = q.candidateAnswer;
+      }
+    }
+    this.answers.set(existing);
+  }
+
+  private startTimer(detail: SessionDetail): void {
+    if (!detail.startedAt || !detail.quiz.durationMinutes) return;
+    this.stopTimer();
+
+    const startedAt = new Date(detail.startedAt).getTime();
+    const durationMs = detail.quiz.durationMinutes * 60 * 1000;
+    const endTime = startedAt + durationMs;
+
+    this.timerInterval = setInterval(() => {
+      const remaining = Math.max(0, Math.floor((endTime - Date.now()) / 1000));
+      this.remainingSeconds.set(remaining);
+
+      if (remaining <= 0) {
+        this.stopTimer();
+        this.completeQuiz();
+      }
+    }, 1000);
+  }
+
+  private stopTimer(): void {
+    if (this.timerInterval) {
+      clearInterval(this.timerInterval);
+      this.timerInterval = null;
+    }
+  }
+}

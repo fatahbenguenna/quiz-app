@@ -1,0 +1,243 @@
+<!-- Chargement -->
+@if (loading()) {
+  <div class="loading-screen">
+    <div class="spinner"></div>
+    <p>Chargement de la session...</p>
+  </div>
+}
+
+<!-- Erreur -->
+@if (error(); as err) {
+  <div class="error-screen">
+    <div class="error-card">
+      <h2>Erreur</h2>
+      <p>{{ err }}</p>
+    </div>
+  </div>
+}
+
+<!-- Contenu principal -->
+@if (session(); as s) {
+  <!-- VUE LANDING : session pending -->
+  @if (s.status === 'pending') {
+    <div class="landing">
+      <div class="landing-card">
+        <div class="landing-header">
+          <h1>{{ s.quiz.title }}</h1>
+          <span class="badge seniority">{{ s.quiz.targetSeniority }}</span>
+        </div>
+
+        @if (s.quiz.description) {
+          <p class="description">{{ s.quiz.description }}</p>
+        }
+
+        <div class="landing-info">
+          <div class="info-item">
+            <span class="info-label">Candidat</span>
+            <span class="info-value">{{ s.candidateName }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Questions</span>
+            <span class="info-value">{{ s.questions.length }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Durée</span>
+            <span class="info-value">{{ s.quiz.durationMinutes }} min</span>
+          </div>
+        </div>
+
+        <div class="landing-instructions">
+          <h3>Instructions</h3>
+          <ul>
+            <li>Répondez à chaque question dans l'éditeur de code intégré.</li>
+            <li>L'éditeur fournit la coloration syntaxique et l'auto-complétion.</li>
+            <li>Vos réponses sont sauvegardées automatiquement quand vous changez de question.</li>
+            <li>Le quiz se termine automatiquement à la fin du temps imparti.</li>
+          </ul>
+        </div>
+
+        <button class="btn btn-primary btn-start" (click)="startQuiz()">
+          Commencer le quiz
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- VUE QUIZ : session in_progress -->
+  @if (s.status === 'in_progress') {
+    <div class="quiz-layout">
+      <!-- Header -->
+      <header class="quiz-header">
+        <div class="header-left">
+          <h1>{{ s.quiz.title }}</h1>
+          <span class="badge seniority">{{ s.quiz.targetSeniority }}</span>
+        </div>
+        <div class="header-right">
+          @if (formattedTime(); as time) {
+            <div class="timer" [ngClass]="{ 'timer-warning': (remainingSeconds() ?? 0) < 300 }">
+              {{ time }}
+            </div>
+          }
+          <div class="progress-bar">
+            <div class="progress-fill" [style.width.%]="progress()"></div>
+          </div>
+          <span class="progress-label">{{ progress() }}%</span>
+        </div>
+      </header>
+
+      <div class="quiz-body">
+        <!-- Panneau navigation questions -->
+        <aside class="question-nav">
+          <h3>Questions</h3>
+          <div class="question-list">
+            @for (q of s.questions; track q.questionId; let i = $index) {
+              <button
+                class="question-btn"
+                [ngClass]="{
+                  active: i === currentQuestionIndex(),
+                  answered: isQuestionAnswered(q.questionId)
+                }"
+                (click)="goToQuestion(i)">
+                <span class="question-num">{{ i + 1 }}</span>
+                <span class="question-tech">{{ q.technology }}</span>
+              </button>
+            }
+          </div>
+        </aside>
+
+        <!-- Zone question + éditeur -->
+        @if (currentQuestion(); as q) {
+          <main class="question-area">
+            <div class="question-header">
+              <div class="question-meta">
+                <span class="badge tech">{{ q.technology }}</span>
+                @if (q.targetVersion) {
+                  <span class="badge version">v{{ q.targetVersion }}</span>
+                }
+                <span class="badge difficulty">
+                  @for (star of [1, 2, 3, 4, 5]; track star) {
+                    @if (star <= q.difficultyScore) {
+                      <span class="star filled">&#9733;</span>
+                    } @else {
+                      <span class="star">&#9734;</span>
+                    }
+                  }
+                </span>
+              </div>
+              <span class="question-position">
+                Question {{ currentQuestionIndex() + 1 }} / {{ s.questions.length }}
+              </span>
+            </div>
+
+            <div class="question-text">
+              <p>{{ q.question }}</p>
+            </div>
+
+            <div class="editor-wrapper">
+              <app-code-editor
+                [language]="q.technology"
+                [value]="answers()[q.questionId] ?? ''"
+                (valueChange)="onAnswerChange(q.questionId, $event)"
+              />
+            </div>
+
+            <div class="question-actions">
+              <button
+                class="btn btn-secondary"
+                [disabled]="currentQuestionIndex() === 0"
+                (click)="previousQuestion()">
+                Précédente
+              </button>
+
+              @if (currentQuestionIndex() < s.questions.length - 1) {
+                <button class="btn btn-primary" (click)="nextQuestion()">
+                  Suivante
+                </button>
+              } @else {
+                <button
+                  class="btn btn-success"
+                  [disabled]="submitting()"
+                  (click)="completeQuiz()">
+                  @if (submitting()) {
+                    Envoi en cours...
+                  } @else {
+                    Terminer le quiz
+                  }
+                </button>
+              }
+            </div>
+          </main>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- VUE REVIEW : session completed -->
+  @if (s.status === 'completed') {
+    <div class="review-layout">
+      <header class="review-header">
+        <h1>{{ s.quiz.title }} — Résultats</h1>
+        <div class="review-meta">
+          <span>Candidat : <strong>{{ s.candidateName }}</strong></span>
+          @if (s.completedAt) {
+            <span>Terminé le {{ s.completedAt | date:'dd/MM/yyyy HH:mm' }}</span>
+          }
+        </div>
+      </header>
+
+      <div class="review-questions">
+        @for (q of s.questions; track q.questionId; let i = $index) {
+          <div class="review-card">
+            <div class="review-card-header">
+              <h3>Question {{ i + 1 }}</h3>
+              <div class="review-badges">
+                <span class="badge tech">{{ q.technology }}</span>
+                @if (q.targetVersion) {
+                  <span class="badge version">v{{ q.targetVersion }}</span>
+                }
+                <span class="badge seniority">{{ q.seniorityLevel }}</span>
+              </div>
+            </div>
+
+            <div class="review-question-text">
+              <p>{{ q.question }}</p>
+            </div>
+
+            <div class="review-answers">
+              <div class="answer-block candidate">
+                <h4>Réponse du candidat</h4>
+                @if (q.candidateAnswer) {
+                  <div class="editor-review">
+                    <app-code-editor
+                      [language]="q.technology"
+                      [value]="q.candidateAnswer"
+                      [readOnly]="true"
+                    />
+                  </div>
+                } @else {
+                  <p class="no-answer">Aucune réponse soumise</p>
+                }
+              </div>
+
+              <div class="answer-block expected">
+                <h4>Réponse attendue</h4>
+                <div class="editor-review">
+                  <app-code-editor
+                    [language]="q.technology"
+                    [value]="q.expectedAnswer"
+                    [readOnly]="true"
+                  />
+                </div>
+                @if (q.explanation) {
+                  <div class="explanation">
+                    <strong>Explication :</strong> {{ q.explanation }}
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  }
+}
