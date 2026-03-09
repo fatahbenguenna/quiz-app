@@ -134,11 +134,18 @@
             </div>
 
             <div class="editor-wrapper">
-              <app-code-editor
-                [language]="q.technology"
-                [value]="answers()[q.questionId] ?? ''"
-                (valueChange)="onAnswerChange(q.questionId, $event)"
-              />
+              @if (q.answerType === 'code') {
+                <app-code-editor
+                  [language]="q.technology"
+                  [value]="answers()[q.questionId] ?? ''"
+                  (valueChange)="onAnswerChange(q.questionId, $event)"
+                />
+              } @else {
+                <app-text-answer
+                  [value]="answers()[q.questionId] ?? ''"
+                  (valueChange)="onAnswerChange(q.questionId, $event)"
+                />
+              }
             </div>
 
             <div class="question-actions">
@@ -208,11 +215,18 @@
                 <h4>Réponse du candidat</h4>
                 @if (q.candidateAnswer) {
                   <div class="editor-review">
-                    <app-code-editor
-                      [language]="q.technology"
-                      [value]="q.candidateAnswer"
-                      [readOnly]="true"
-                    />
+                    @if (q.answerType === 'code') {
+                      <app-code-editor
+                        [language]="q.technology"
+                        [value]="q.candidateAnswer"
+                        [readOnly]="true"
+                      />
+                    } @else {
+                      <app-text-answer
+                        [value]="q.candidateAnswer"
+                        [readOnly]="true"
+                      />
+                    }
                   </div>
                 } @else {
                   <p class="no-answer">Aucune réponse soumise</p>
@@ -222,11 +236,18 @@
               <div class="answer-block expected">
                 <h4>Réponse attendue</h4>
                 <div class="editor-review">
-                  <app-code-editor
-                    [language]="q.technology"
-                    [value]="q.expectedAnswer"
-                    [readOnly]="true"
-                  />
+                  @if (q.answerType === 'code') {
+                    <app-code-editor
+                      [language]="q.technology"
+                      [value]="q.expectedAnswer"
+                      [readOnly]="true"
+                    />
+                  } @else {
+                    <app-text-answer
+                      [value]="q.expectedAnswer"
+                      [readOnly]="true"
+                    />
+                  }
                 </div>
                 @if (q.explanation) {
                   <div class="explanation">

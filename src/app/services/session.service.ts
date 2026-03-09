@@ -29,6 +29,7 @@ export interface SessionQuestion {
   expectedAnswer: string;
   explanation: string;
   difficultyScore: number;
+  answerType: 'code' | 'text';
   candidateAnswer: string | null;
 }
 

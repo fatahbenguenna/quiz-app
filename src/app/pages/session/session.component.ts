@@ -3,11 +3,12 @@ import { ActivatedRoute } from '@angular/router';
 import { Subject, takeUntil, switchMap, interval, tap } from 'rxjs';
 import { SessionDetail, SessionQuestion, SessionService } from '../../services/session.service';
 import { CodeEditorComponent } from '../../components/code-editor/code-editor.component';
+import { TextAnswerComponent } from '../../components/text-answer/text-answer.component';
 import { DatePipe, NgClass } from '@angular/common';
 
 @Component({
   selector: 'app-session',
-  imports: [CodeEditorComponent, DatePipe, NgClass],
+  imports: [CodeEditorComponent, TextAnswerComponent, DatePipe, NgClass],
   templateUrl: './session.component.html',
   styleUrl: './session.component.scss',
 })
