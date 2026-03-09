@@ -1,12 +1,12 @@
-# Guide de developpement local — quiz-app
+# Guide de développement local — quiz-app
 
-## Prerequis
+## Prérequis
 
 - **Node.js 18+** et **npm 10+**
-- **quiz-api** (Spring Boot) demarre sur `http://localhost:8080`
-- **PostgreSQL** avec la base `saii` alimentee (technologies et questions presentes)
+- **quiz-api** (Spring Boot) démarré sur `http://localhost:8080`
+- **PostgreSQL** avec la base `saii` alimentée (technologies et questions présentes)
 
-## Demarrage
+## Démarrage
 
 ```bash
 cd quiz-app
@@ -14,13 +14,13 @@ npm install
 npm start
 ```
 
-L'application demarre sur `http://localhost:4200`. Le proxy (`proxy.conf.json`) redirige les appels `/api` vers le backend sur `localhost:8080`.
+L'application démarre sur `http://localhost:4200`. Le proxy (`proxy.conf.json`) redirige les appels `/api` vers le backend sur `localhost:8080`.
 
 ## Obtenir un token de session
 
-Le frontend a besoin d'un token de session pour afficher un quiz. Ce token est genere par le backend.
+Le frontend a besoin d'un token de session pour afficher un quiz. Ce token est généré par le backend.
 
-### Option 1 — Creer un quiz + session en un seul appel
+### Option 1 — Créer un quiz + session en un seul appel
 
 ```bash
 curl -X POST http://localhost:8080/api/quiz/match/session \
@@ -37,7 +37,7 @@ curl -X POST http://localhost:8080/api/quiz/match/session \
   }'
 ```
 
-La reponse contient le champ `sessionUrl` a ouvrir directement dans le navigateur :
+La réponse contient le champ `sessionUrl` à ouvrir directement dans le navigateur :
 
 ```json
 {
@@ -46,9 +46,9 @@ La reponse contient le champ `sessionUrl` a ouvrir directement dans le navigateu
 }
 ```
 
-### Option 2 — Creer une session pour un quiz existant
+### Option 2 — Créer une session pour un quiz existant
 
-Si un quiz existe deja (par exemple `id=1`) :
+Si un quiz existe déjà (par exemple `id=1`) :
 
 ```bash
 curl -X POST http://localhost:8080/api/sessions \
@@ -64,11 +64,11 @@ curl -X POST http://localhost:8080/api/sessions \
 ## Tester le parcours candidat
 
 1. Ouvrir `http://localhost:4200/session/<TOKEN>` dans le navigateur
-2. **Ecran d'accueil** — titre, duree, nombre de questions → cliquer "Commencer le quiz"
-3. **Quiz interactif** — naviguer entre les questions avec la sidebar, ecrire du code dans l'editeur Monaco, le timer decompte en haut
-4. **Fin du quiz** — cliquer "Terminer le quiz" → vue de revue avec reponses attendues et explications
+2. **Écran d'accueil** — titre, durée, nombre de questions → cliquer "Commencer le quiz"
+3. **Quiz interactif** — naviguer entre les questions avec la sidebar, écrire du code dans l'éditeur Monaco ou du texte libre selon le type de question, le timer décompte en haut
+4. **Fin du quiz** — cliquer "Terminer le quiz" → vue de revue avec réponses attendues et explications
 
-> **Astuce** : pour re-tester le parcours complet, creer une nouvelle session (chaque session ne peut etre completee qu'une seule fois).
+> **Astuce** : pour re-tester le parcours complet, créer une nouvelle session (chaque session ne peut être complétée qu'une seule fois).
 
 ## Commandes utiles
 
@@ -78,11 +78,11 @@ npm run build      # Build de production (dist/)
 npm run watch      # Build en mode watch
 ```
 
-## Depannage
+## Dépannage
 
-| Probleme | Solution |
+| Problème | Solution |
 |---|---|
-| `proxy error` ou `ECONNREFUSED` sur `/api` | Le backend n'est pas demarre → lancer `mvn spring-boot:run` dans quiz-api |
-| Page blanche sur `/session/xxx` | Verifier le token dans l'URL (copier `sessionUrl` depuis la reponse curl) |
-| Editeur Monaco ne se charge pas | Verifier que `node_modules/monaco-editor` est present → relancer `npm install` |
-| `401` lors de la creation de session | Le header `Authorization: Bearer dev-api-key-change-me` est requis sur les endpoints d'admin |
+| `proxy error` ou `ECONNREFUSED` sur `/api` | Le backend n'est pas démarré → lancer `mvn spring-boot:run` dans quiz-api |
+| Page blanche sur `/session/xxx` | Vérifier le token dans l'URL (copier `sessionUrl` depuis la réponse curl) |
+| Éditeur Monaco ne se charge pas | Vérifier que `node_modules/monaco-editor` est présent → relancer `npm install` |
+| `401` lors de la création de session | Le header `Authorization: Bearer dev-api-key-change-me` est requis sur les endpoints d'admin |

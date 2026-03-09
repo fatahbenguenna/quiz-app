@@ -13,6 +13,7 @@ import { Component, input, output } from '@angular/core';
         [value]="value()"
         [readOnly]="readOnly()"
         [placeholder]="placeholder()"
+        [attr.aria-label]="ariaLabel()"
         (input)="onInput($event)"
         rows="8"
       ></textarea>
@@ -65,7 +66,8 @@ import { Component, input, output } from '@angular/core';
 export class TextAnswerComponent {
   readonly value = input<string>('');
   readonly readOnly = input<boolean>(false);
-  readonly placeholder = input<string>('Saisissez votre reponse ici...');
+  readonly placeholder = input<string>('Saisissez votre réponse ici...');
+  readonly ariaLabel = input<string>('Zone de réponse');
   readonly valueChange = output<string>();
 
   onInput(event: Event): void {
