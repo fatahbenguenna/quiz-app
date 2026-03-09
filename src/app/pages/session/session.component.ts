@@ -1,13 +1,14 @@
 import { Component, OnDestroy, OnInit, inject, signal, computed } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { Subject, takeUntil, switchMap, interval, tap } from 'rxjs';
+import { Subject, takeUntil, take } from 'rxjs';
 import { SessionDetail, SessionQuestion, SessionService } from '../../services/session.service';
 import { CodeEditorComponent } from '../../components/code-editor/code-editor.component';
+import { TextAnswerComponent } from '../../components/text-answer/text-answer.component';
 import { DatePipe, NgClass } from '@angular/common';
 
 @Component({
   selector: 'app-session',
-  imports: [CodeEditorComponent, DatePipe, NgClass],
+  imports: [CodeEditorComponent, TextAnswerComponent, DatePipe, NgClass],
   templateUrl: './session.component.html',
   styleUrl: './session.component.scss',
 })
@@ -109,7 +110,7 @@ export class SessionComponent implements OnInit, OnDestroy {
     const q = this.currentQuestion();
     if (!q) return;
     const answer = this.answers()[q.questionId];
-    if (answer === undefined || answer === null) return;
+    if (!answer || answer.trim().length === 0) return;
 
     this.sessionService.submitAnswer(this.token, q.questionId, answer)
       .pipe(takeUntil(this.destroy$))
@@ -120,8 +121,10 @@ export class SessionComponent implements OnInit, OnDestroy {
     this.saveCurrentAnswer();
     this.submitting.set(true);
 
+    // take(1) au lieu de takeUntil(destroy$) pour garantir que la finalisation
+    // aboutit meme si le composant est detruit (ex: timeout du timer)
     this.sessionService.completeSession(this.token)
-      .pipe(takeUntil(this.destroy$))
+      .pipe(take(1))
       .subscribe({
         next: (detail) => {
           this.session.set(detail);
