@@ -1,0 +1,218 @@
+@if (!authenticated()) {
+  <!-- Écran de connexion -->
+  <div class="login-screen">
+    <div class="login-card">
+      <h1>SAII Quiz — Administration</h1>
+      <p class="login-subtitle">Entrez la clé API pour accéder au tableau de bord</p>
+
+      <form (ngSubmit)="login()" class="login-form">
+        <div class="input-group">
+          <label for="apiKey">Clé API</label>
+          <input
+            id="apiKey"
+            type="password"
+            [ngModel]="apiKey()"
+            (ngModelChange)="apiKey.set($event)"
+            name="apiKey"
+            placeholder="Votre clé API..."
+            autocomplete="off"
+          />
+        </div>
+
+        @if (error()) {
+          <div class="error-message">{{ error() }}</div>
+        }
+
+        <button
+          type="submit"
+          class="btn btn-primary btn-full"
+          [disabled]="loading() || !apiKey().trim()"
+        >
+          @if (loading()) {
+            <span class="spinner-small"></span> Connexion...
+          } @else {
+            Se connecter
+          }
+        </button>
+      </form>
+    </div>
+  </div>
+} @else {
+  <!-- Tableau de bord admin -->
+  <div class="admin-layout">
+    <header class="admin-header">
+      <div class="header-left">
+        <h1>SAII Quiz</h1>
+        <span class="header-subtitle">Tableau de bord</span>
+      </div>
+      <div class="header-right">
+        <button class="btn btn-primary" (click)="toggleGenerateForm()">Générer un quiz</button>
+        <button class="btn btn-secondary" (click)="refresh()" [disabled]="loading()">
+          Rafraîchir
+        </button>
+        <button class="btn btn-secondary" (click)="logout()">Déconnexion</button>
+      </div>
+    </header>
+
+    <!-- Formulaire de génération -->
+    @if (showGenerateForm()) {
+      <div class="generate-panel">
+        <div class="generate-card">
+          <h2>Générer un quiz PDF</h2>
+
+          <div class="form-row">
+            <div class="input-group flex-grow">
+              <label for="jobTitle">Intitulé du poste</label>
+              <input
+                id="jobTitle"
+                type="text"
+                [ngModel]="jobTitle()"
+                (ngModelChange)="jobTitle.set($event)"
+                name="jobTitle"
+                placeholder="Ex : Développeur Java/Spring Senior"
+              />
+            </div>
+            <div class="input-group input-medium">
+              <label for="seniority">Niveau global</label>
+              <select
+                id="seniority"
+                [ngModel]="seniorityLabel()"
+                (ngModelChange)="seniorityLabel.set($event)"
+                name="seniority"
+                class="prereq-select"
+              >
+                @for (level of seniorityOptions; track level) {
+                  <option [value]="level">{{ level }}</option>
+                }
+              </select>
+            </div>
+            <div class="input-group input-small">
+              <label for="maxQuestions">Max questions</label>
+              <input
+                id="maxQuestions"
+                type="number"
+                [ngModel]="maxQuestions()"
+                (ngModelChange)="maxQuestions.set($event)"
+                name="maxQuestions"
+                placeholder="20"
+                min="1"
+                max="50"
+              />
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label for="prerequisites">Prérequis techniques (séparés par ;)</label>
+            <textarea
+              id="prerequisites"
+              [ngModel]="rawPrerequisites()"
+              (ngModelChange)="rawPrerequisites.set($event)"
+              name="prerequisites"
+              placeholder="Java 11;Spring Boot 2.1;Angular 8;Docker;PostgreSQL 15;Git"
+              rows="3"
+              class="prereq-textarea"
+            ></textarea>
+            <span class="input-hint">
+              Les versions numériques sont automatiquement ignorées. Chaque technologie séparée par
+              un point-virgule.
+            </span>
+          </div>
+
+          <div class="generate-actions">
+            <span></span>
+            <button
+              class="btn btn-primary"
+              (click)="generatePdf()"
+              [disabled]="generating() || !jobTitle().trim() || !rawPrerequisites().trim()"
+            >
+              @if (generating()) {
+                <span class="spinner-small"></span> Génération...
+              } @else {
+                Télécharger le PDF
+              }
+            </button>
+          </div>
+
+          @if (error()) {
+            <div class="error-message">{{ error() }}</div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Statistiques -->
+    <div class="stats-bar">
+      <div class="stat-card">
+        <span class="stat-value">{{ sessionsByStatus().total }}</span>
+        <span class="stat-label">Total</span>
+      </div>
+      <div class="stat-card stat-pending">
+        <span class="stat-value">{{ sessionsByStatus().pending }}</span>
+        <span class="stat-label">En attente</span>
+      </div>
+      <div class="stat-card stat-progress">
+        <span class="stat-value">{{ sessionsByStatus().inProgress }}</span>
+        <span class="stat-label">En cours</span>
+      </div>
+      <div class="stat-card stat-completed">
+        <span class="stat-value">{{ sessionsByStatus().completed }}</span>
+        <span class="stat-label">Terminées</span>
+      </div>
+    </div>
+
+    <!-- Liste des sessions -->
+    <main class="sessions-container">
+      @if (loading()) {
+        <div class="loading-indicator">
+          <div class="spinner"></div>
+        </div>
+      } @else if (sessions().length === 0) {
+        <div class="empty-state">
+          <p>Aucune session trouvée</p>
+        </div>
+      } @else {
+        <table class="sessions-table">
+          <thead>
+            <tr>
+              <th>Candidat</th>
+              <th>Quiz</th>
+              <th>Statut</th>
+              <th>Créée le</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (session of sessions(); track session.id) {
+              <tr (click)="openSession(session.token)" class="session-row">
+                <td class="candidate-name">{{ session.candidateName }}</td>
+                <td class="quiz-title">{{ session.quizTitle }}</td>
+                <td>
+                  <span class="status-badge" [class]="'status-' + session.status">
+                    {{ statusLabel(session.status) }}
+                  </span>
+                </td>
+                <td class="date-cell">{{ session.createdAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td class="actions-cell">
+                  <button
+                    class="btn-icon"
+                    (click)="downloadPdf(session.quizId, session.quizTitle, $event)"
+                    title="Télécharger le PDF"
+                  >
+                    PDF
+                  </button>
+                  <button
+                    class="btn-icon"
+                    (click)="copyLink(session.sessionUrl, $event)"
+                    title="Copier le lien"
+                  >
+                    Copier le lien
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </main>
+  </div>
+}

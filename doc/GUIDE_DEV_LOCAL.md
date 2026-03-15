@@ -16,9 +16,20 @@ npm start
 
 L'application démarre sur `http://localhost:4200`. Le proxy (`proxy.conf.json`) redirige les appels `/api` vers le backend sur `localhost:8080`.
 
+## Tableau de bord admin
+
+La page d'accueil (`http://localhost:4200/`) est un tableau de bord admin protégé par la clé API.
+
+1. Ouvrir `http://localhost:4200/`
+2. Saisir la clé API : `dev-api-key-change-me`
+3. La liste des sessions s'affiche avec leur statut (en attente, en cours, terminée)
+4. Cliquer sur une session pour la consulter, ou copier le lien pour l'envoyer au candidat
+
+> **Note** : la clé API est stockée en `sessionStorage` — elle est automatiquement supprimée à la fermeture de l'onglet.
+
 ## Obtenir un token de session
 
-Le frontend a besoin d'un token de session pour afficher un quiz. Ce token est généré par le backend.
+Le frontend a besoin d'un token de session pour afficher un quiz. Ce token est généré par le backend (ou accessible depuis le tableau de bord admin).
 
 ### Option 1 — Créer un quiz + session en un seul appel
 
@@ -83,6 +94,7 @@ npm run watch      # Build en mode watch
 | Problème | Solution |
 |---|---|
 | `proxy error` ou `ECONNREFUSED` sur `/api` | Le backend n'est pas démarré → lancer `mvn spring-boot:run` dans quiz-api |
-| Page blanche sur `/session/xxx` | Vérifier le token dans l'URL (copier `sessionUrl` depuis la réponse curl) |
+| Page blanche sur `/` | Le backend n'est pas démarré ou la clé API est incorrecte |
+| Page blanche sur `/session/xxx` | Vérifier le token dans l'URL (copier `sessionUrl` depuis la réponse curl ou le tableau de bord admin) |
 | Éditeur Monaco ne se charge pas | Vérifier que `node_modules/monaco-editor` est présent → relancer `npm install` |
 | `401` lors de la création de session | Le header `Authorization: Bearer dev-api-key-change-me` est requis sur les endpoints d'admin |
