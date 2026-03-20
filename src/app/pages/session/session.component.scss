@@ -463,6 +463,37 @@ $shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.
   color: $gray-700;
 }
 
+// ── Grille d'evaluation ──
+.review-header-top { display: flex; justify-content: center; align-items: center; gap: 24px; }
+.global-score {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 12px 20px; border-radius: 12px; min-width: 80px;
+  .score-value { font-size: 1.5rem; font-weight: 700; }
+  .score-label { font-size: 0.7rem; text-transform: uppercase; }
+}
+.score-low { background: #fef2f2; color: $danger; }
+.score-medium { background: #fffbeb; color: #b45309; }
+.score-high { background: #f0fdf4; color: $success; }
+.evaluation-grid { padding: 16px 24px; border-top: 1px solid $gray-200; background: #fafbff; }
+.evaluation-header {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
+  h4 { margin: 0; font-size: 0.85rem; text-transform: uppercase; color: $gray-500; }
+}
+.question-score { font-size: 0.9rem; font-weight: 600; padding: 4px 12px; border-radius: 20px; }
+.criteria-list { display: flex; flex-direction: column; gap: 8px; }
+.criterion {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+  border-radius: $radius; cursor: pointer; border: 1px solid $gray-200; background: white;
+  &:hover { background: $gray-50; }
+  &.checked { background: #f0fdf4; border-color: $success; }
+  input[type="checkbox"] { width: 18px; height: 18px; accent-color: $success; cursor: pointer; }
+}
+.criterion-weight {
+  display: flex; gap: 3px;
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: $gray-300; &.filled { background: $primary; } }
+}
+.criterion-label { font-size: 0.9rem; color: $gray-700; }
+
 // ── Responsive ──
 @media (max-width: 768px) {
   .quiz-body { flex-direction: column; }

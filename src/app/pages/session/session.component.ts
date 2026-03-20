@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit, inject, signal, computed } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Subject, takeUntil, take } from 'rxjs';
-import { SessionDetail, SessionQuestion, SessionService } from '../../services/session.service';
+import { SessionDetail, SessionQuestion, SessionService, EvaluationCriterion } from '../../services/session.service';
 import { CodeEditorComponent } from '../../components/code-editor/code-editor.component';
 import { TextAnswerComponent } from '../../components/text-answer/text-answer.component';
 import { DatePipe, NgClass } from '@angular/common';
@@ -28,6 +28,9 @@ export class SessionComponent implements OnInit, OnDestroy {
 
   /** Temps restant en secondes */
   readonly remainingSeconds = signal<number | null>(null);
+
+  /** Criteres d'evaluation coches par l'interviewer (cle = "questionId:criterionIndex") */
+  readonly checkedCriteria = signal<Record<string, boolean>>({});
 
   readonly currentQuestion = computed(() => {
     const s = this.session();
@@ -141,6 +144,59 @@ export class SessionComponent implements OnInit, OnDestroy {
   isQuestionAnswered(questionId: number): boolean {
     const answer = this.answers()[questionId];
     return !!answer && answer.trim().length > 0;
+  }
+
+  /** Coche/decoche un critere d'evaluation pour une question */
+  toggleCriterion(questionId: number, criterionIndex: number): void {
+    const key = `${questionId}:${criterionIndex}`;
+    this.checkedCriteria.update(prev => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+  }
+
+  /** Verifie si un critere est coche */
+  isCriterionChecked(questionId: number, criterionIndex: number): boolean {
+    return this.checkedCriteria()[`${questionId}:${criterionIndex}`] ?? false;
+  }
+
+  /** Calcule le score d'une question (points obtenus / points totaux, en %) */
+  questionScore(question: SessionQuestion): number | null {
+    if (!question.evaluationCriteria || question.evaluationCriteria.length === 0) {
+      return null;
+    }
+    const totalWeight = question.evaluationCriteria.reduce((sum, c) => sum + c.weight, 0);
+    if (totalWeight === 0) return null;
+
+    const earnedWeight = question.evaluationCriteria.reduce((sum, c, i) =>
+      sum + (this.isCriterionChecked(question.questionId, i) ? c.weight : 0), 0);
+    return Math.round((earnedWeight / totalWeight) * 100);
+  }
+
+  /** Calcule le score global (moyenne ponderee de toutes les questions avec criteres) */
+  globalScore(): number | null {
+    const s = this.session();
+    if (!s) return null;
+
+    const questionsWithCriteria = s.questions.filter(
+      q => q.evaluationCriteria && q.evaluationCriteria.length > 0
+    );
+    if (questionsWithCriteria.length === 0) return null;
+
+    let totalWeight = 0;
+    let earnedWeight = 0;
+
+    for (const q of questionsWithCriteria) {
+      for (let i = 0; i < q.evaluationCriteria.length; i++) {
+        const c = q.evaluationCriteria[i];
+        totalWeight += c.weight;
+        if (this.isCriterionChecked(q.questionId, i)) {
+          earnedWeight += c.weight;
+        }
+      }
+    }
+
+    return totalWeight > 0 ? Math.round((earnedWeight / totalWeight) * 100) : null;
   }
 
   private loadSession(): void {

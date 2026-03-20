@@ -41,6 +41,11 @@ export interface SessionSummary {
   createdAt: string;
 }
 
+export interface EvaluationCriterion {
+  label: string;
+  weight: number;
+}
+
 export interface SessionQuestion {
   questionId: number;
   position: number;
@@ -50,6 +55,7 @@ export interface SessionQuestion {
   question: string;
   expectedAnswer: string;
   explanation: string;
+  evaluationCriteria: EvaluationCriterion[];
   difficultyScore: number;
   answerType: 'code' | 'text';
   candidateAnswer: string | null;

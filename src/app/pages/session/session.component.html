@@ -183,7 +183,19 @@
   @if (s.status === 'completed') {
     <div class="review-layout">
       <header class="review-header">
-        <h1>{{ s.quiz.title }} — Résultats</h1>
+        <div class="review-header-top">
+          <h1>{{ s.quiz.title }} — Résultats</h1>
+          @if (globalScore(); as score) {
+            <div class="global-score" [ngClass]="{
+              'score-low': score < 40,
+              'score-medium': score >= 40 && score < 70,
+              'score-high': score >= 70
+            }">
+              <span class="score-value">{{ score }}%</span>
+              <span class="score-label">Score global</span>
+            </div>
+          }
+        </div>
         <div class="review-meta">
           <span>Candidat : <strong>{{ s.candidateName }}</strong></span>
           @if (s.completedAt) {
@@ -256,6 +268,42 @@
                 }
               </div>
             </div>
+
+            <!-- Grille d'evaluation -->
+            @if (q.evaluationCriteria && q.evaluationCriteria.length > 0) {
+              <div class="evaluation-grid">
+                <div class="evaluation-header">
+                  <h4>Grille d'évaluation</h4>
+                  @if (questionScore(q); as score) {
+                    <span class="question-score" [ngClass]="{
+                      'score-low': score < 40,
+                      'score-medium': score >= 40 && score < 70,
+                      'score-high': score >= 70
+                    }">{{ score }}%</span>
+                  }
+                </div>
+                <div class="criteria-list">
+                  @for (criterion of q.evaluationCriteria; track $index) {
+                    <label class="criterion"
+                      [ngClass]="{ checked: isCriterionChecked(q.questionId, $index) }">
+                      <input type="checkbox"
+                        [checked]="isCriterionChecked(q.questionId, $index)"
+                        (change)="toggleCriterion(q.questionId, $index)" />
+                      <span class="criterion-weight">
+                        @for (dot of [1, 2, 3]; track dot) {
+                          @if (dot <= criterion.weight) {
+                            <span class="dot filled"></span>
+                          } @else {
+                            <span class="dot"></span>
+                          }
+                        }
+                      </span>
+                      <span class="criterion-label">{{ criterion.label }}</span>
+                    </label>
+                  }
+                </div>
+              </div>
+            }
           </div>
         }
       </div>
