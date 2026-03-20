@@ -46,6 +46,28 @@ export interface EvaluationCriterion {
   weight: number;
 }
 
+export interface CriterionResult {
+  label: string;
+  weight: number;
+  checked: boolean;
+}
+
+export interface EvaluationResponse {
+  id: number;
+  questionId: number;
+  questionText: string;
+  candidateAnswer: string | null;
+  aiScore: number | null;
+  aiFeedback: string | null;
+  criteriaResults: CriterionResult[];
+  interviewerScore: number | null;
+  interviewerComment: string | null;
+  scoreSource: 'ai' | 'interviewer';
+  status: 'pending' | 'scored' | 'failed';
+  failureReason: string | null;
+  scoredAt: string | null;
+}
+
 export interface SessionQuestion {
   questionId: number;
   position: number;
@@ -142,5 +164,28 @@ export class SessionService {
 
   completeSession(token: string): Observable<SessionDetail> {
     return this.http.post<SessionDetail>(`${this.baseUrl}/${token}/complete`, {});
+  }
+
+  /** Recupere les evaluations IA d'une session (admin uniquement) */
+  getEvaluations(sessionId: number, apiKey: string): Observable<EvaluationResponse[]> {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${apiKey}` });
+    return this.http.get<EvaluationResponse[]>(
+      `/api/admin/sessions/${sessionId}/evaluations`, { headers });
+  }
+
+  /** Re-declenche le scoring IA pour les evaluations en echec */
+  retriggerScoring(sessionId: number, apiKey: string): Observable<void> {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${apiKey}` });
+    return this.http.post<void>(
+      `/api/admin/sessions/${sessionId}/evaluations/score`, {}, { headers });
+  }
+
+  /** Override le score d'une evaluation par l'interviewer */
+  overrideScore(sessionId: number, evaluationId: number, score: number,
+                comment: string | null, apiKey: string): Observable<EvaluationResponse> {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${apiKey}` });
+    return this.http.put<EvaluationResponse>(
+      `/api/admin/sessions/${sessionId}/evaluations/${evaluationId}/override`,
+      { score, comment }, { headers });
   }
 }

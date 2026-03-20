@@ -185,14 +185,23 @@
       <header class="review-header">
         <div class="review-header-top">
           <h1>{{ s.quiz.title }} — Résultats</h1>
-          @if (globalScore(); as score) {
+          @if (isAdmin && effectiveGlobalScore(); as score) {
             <div class="global-score" [ngClass]="{
               'score-low': score < 40,
               'score-medium': score >= 40 && score < 70,
               'score-high': score >= 70
             }">
               <span class="score-value">{{ score }}%</span>
-              <span class="score-label">Score global</span>
+              <span class="score-label">Score IA</span>
+            </div>
+          } @else if (globalScore(); as score) {
+            <div class="global-score" [ngClass]="{
+              'score-low': score < 40,
+              'score-medium': score >= 40 && score < 70,
+              'score-high': score >= 70
+            }">
+              <span class="score-value">{{ score }}%</span>
+              <span class="score-label">Score manuel</span>
             </div>
           }
         </div>
@@ -200,6 +209,25 @@
           <span>Candidat : <strong>{{ s.candidateName }}</strong></span>
           @if (s.completedAt) {
             <span>Terminé le {{ s.completedAt | date:'dd/MM/yyyy HH:mm' }}</span>
+          }
+          @if (isAdmin) {
+            <span class="admin-actions">
+              @if (evaluationsLoading()) {
+                <span class="badge pending">Chargement scores...</span>
+              } @else {
+                @if (evaluationStats().pending > 0) {
+                  <span class="badge pending">{{ evaluationStats().pending }} en cours</span>
+                  <button class="btn btn-sm" (click)="loadEvaluations()">Rafraîchir</button>
+                }
+                @if (evaluationStats().failed > 0) {
+                  <button class="btn btn-sm btn-warning"
+                    [disabled]="scoringTriggering()"
+                    (click)="retriggerScoring()">
+                    @if (scoringTriggering()) { Relance... } @else { Relancer {{ evaluationStats().failed }} échec(s) }
+                  </button>
+                }
+              }
+            </span>
           }
         </div>
       </header>
@@ -268,6 +296,37 @@
                 }
               </div>
             </div>
+
+            <!-- Score IA et feedback -->
+            @if (isAdmin && getEvaluation(q.questionId); as evaluation) {
+              <div class="ai-score-block">
+                <div class="ai-score-header">
+                  <div class="ai-score-badges">
+                    @if (evaluation.status === 'scored') {
+                      <span class="badge ai-badge" [ngClass]="{
+                        'score-low': (evaluation.aiScore ?? 0) < 40,
+                        'score-medium': (evaluation.aiScore ?? 0) >= 40 && (evaluation.aiScore ?? 0) < 70,
+                        'score-high': (evaluation.aiScore ?? 0) >= 70
+                      }">IA : {{ evaluation.aiScore }}%</span>
+                      @if (evaluation.scoreSource === 'interviewer') {
+                        <span class="badge interviewer-badge" [ngClass]="{
+                          'score-low': (evaluation.interviewerScore ?? 0) < 40,
+                          'score-medium': (evaluation.interviewerScore ?? 0) >= 40 && (evaluation.interviewerScore ?? 0) < 70,
+                          'score-high': (evaluation.interviewerScore ?? 0) >= 70
+                        }">Interviewer : {{ evaluation.interviewerScore }}%</span>
+                      }
+                    } @else if (evaluation.status === 'pending') {
+                      <span class="badge pending">Scoring en cours...</span>
+                    } @else if (evaluation.status === 'failed') {
+                      <span class="badge failed">Échec scoring</span>
+                    }
+                  </div>
+                </div>
+                @if (evaluation.aiFeedback) {
+                  <div class="ai-feedback">{{ evaluation.aiFeedback }}</div>
+                }
+              </div>
+            }
 
             <!-- Grille d'evaluation -->
             @if (q.evaluationCriteria && q.evaluationCriteria.length > 0) {
