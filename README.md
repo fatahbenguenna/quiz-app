@@ -36,13 +36,15 @@ npm run watch      # Build en mode watch
 src/app/
 ├── app.ts                       # Composant racine (router-outlet)
 ├── app.config.ts                # Providers (router, HttpClient)
-├── app.routes.ts                # Route unique : /session/:token (lazy-loaded)
+├── app.routes.ts                # Routes : / (admin), /session/:token (candidat), lazy-loaded
 ├── services/
-│   └── session.service.ts       # Client HTTP pour l'API sessions
+│   └── session.service.ts       # Client HTTP pour l'API sessions (listing admin + candidat)
 ├── components/
+│   ├── answer-display/          # Facade : branche vers code-editor ou text-answer selon answerType
 │   ├── code-editor/             # Wrapper Monaco Editor (chargement AMD dynamique)
 │   └── text-answer/             # Textarea Material pour les questions non-code
 └── pages/
+    ├── admin/                   # Tableau de bord admin (connexion API key + liste sessions)
     └── session/                 # Page principale du quiz (3 vues selon le statut)
 ```
 

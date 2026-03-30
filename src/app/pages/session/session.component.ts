@@ -1,14 +1,19 @@
 import { Component, OnDestroy, OnInit, inject, signal, computed } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Subject, takeUntil, take } from 'rxjs';
-import { SessionDetail, SessionQuestion, SessionService, EvaluationCriterion, EvaluationResponse } from '../../services/session.service';
-import { CodeEditorComponent } from '../../components/code-editor/code-editor.component';
-import { TextAnswerComponent } from '../../components/text-answer/text-answer.component';
+import {
+  SessionDetail,
+  SessionQuestion,
+  SessionService,
+  EvaluationCriterion,
+  EvaluationResponse,
+} from '../../services/session.service';
+import { AnswerDisplayComponent } from '../../components/answer-display/answer-display.component';
 import { DatePipe, NgClass } from '@angular/common';
 
 @Component({
   selector: 'app-session',
-  imports: [CodeEditorComponent, TextAnswerComponent, DatePipe, NgClass],
+  imports: [AnswerDisplayComponent, DatePipe, NgClass],
   templateUrl: './session.component.html',
   styleUrl: './session.component.scss',
 })
@@ -85,7 +90,8 @@ export class SessionComponent implements OnInit, OnDestroy {
 
   startQuiz(): void {
     this.loading.set(true);
-    this.sessionService.startSession(this.token)
+    this.sessionService
+      .startSession(this.token)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (detail) => {
@@ -117,16 +123,18 @@ export class SessionComponent implements OnInit, OnDestroy {
   }
 
   onAnswerChange(questionId: number, value: string): void {
-    this.answers.update(prev => ({ ...prev, [questionId]: value }));
+    this.answers.update((prev) => ({ ...prev, [questionId]: value }));
   }
 
   saveCurrentAnswer(): void {
     const q = this.currentQuestion();
     if (!q) return;
-    const answer = this.answers()[q.questionId];
-    if (!answer || answer.trim().length === 0) return;
+    const currentAnswers = this.answers();
+    // Ne rien envoyer si le candidat n'a jamais interagi avec cette question
+    if (!(q.questionId in currentAnswers)) return;
 
-    this.sessionService.submitAnswer(this.token, q.questionId, answer)
+    this.sessionService
+      .submitAnswer(this.token, q.questionId, currentAnswers[q.questionId])
       .pipe(takeUntil(this.destroy$))
       .subscribe();
   }
@@ -137,7 +145,8 @@ export class SessionComponent implements OnInit, OnDestroy {
 
     // take(1) au lieu de takeUntil(destroy$) pour garantir que la finalisation
     // aboutit meme si le composant est detruit (ex: timeout du timer)
-    this.sessionService.completeSession(this.token)
+    this.sessionService
+      .completeSession(this.token)
       .pipe(take(1))
       .subscribe({
         next: (detail) => {
@@ -164,7 +173,7 @@ export class SessionComponent implements OnInit, OnDestroy {
   /** Coche/decoche un critere d'evaluation pour une question */
   toggleCriterion(questionId: number, criterionIndex: number): void {
     const key = `${questionId}:${criterionIndex}`;
-    this.checkedCriteria.update(prev => ({
+    this.checkedCriteria.update((prev) => ({
       ...prev,
       [key]: !prev[key],
     }));
@@ -183,8 +192,10 @@ export class SessionComponent implements OnInit, OnDestroy {
     const totalWeight = question.evaluationCriteria.reduce((sum, c) => sum + c.weight, 0);
     if (totalWeight === 0) return null;
 
-    const earnedWeight = question.evaluationCriteria.reduce((sum, c, i) =>
-      sum + (this.isCriterionChecked(question.questionId, i) ? c.weight : 0), 0);
+    const earnedWeight = question.evaluationCriteria.reduce(
+      (sum, c, i) => sum + (this.isCriterionChecked(question.questionId, i) ? c.weight : 0),
+      0,
+    );
     return Math.round((earnedWeight / totalWeight) * 100);
   }
 
@@ -197,7 +208,7 @@ export class SessionComponent implements OnInit, OnDestroy {
   effectiveQuestionScore(questionId: number): number | null {
     const evaluation = this.getEvaluation(questionId);
     if (!evaluation) {
-      const question = this.session()?.questions.find(q => q.questionId === questionId);
+      const question = this.session()?.questions.find((q) => q.questionId === questionId);
       return question ? this.questionScore(question) : null;
     }
     if (evaluation.scoreSource === 'interviewer' && evaluation.interviewerScore !== null) {
@@ -209,13 +220,14 @@ export class SessionComponent implements OnInit, OnDestroy {
   /** Score global effectif (moyenne des scores effectifs) */
   effectiveGlobalScore(): number | null {
     const evals = Object.values(this.evaluations());
-    const scored = evals.filter(e => e.status === 'scored' || e.interviewerScore !== null);
+    const scored = evals.filter((e) => e.status === 'scored' || e.interviewerScore !== null);
     if (scored.length === 0) return null;
 
     const total = scored.reduce((sum, e) => {
-      const score = e.scoreSource === 'interviewer' && e.interviewerScore !== null
-        ? e.interviewerScore
-        : (e.aiScore ?? 0);
+      const score =
+        e.scoreSource === 'interviewer' && e.interviewerScore !== null
+          ? e.interviewerScore
+          : (e.aiScore ?? 0);
       return sum + score;
     }, 0);
     return Math.round(total / scored.length);
@@ -225,9 +237,9 @@ export class SessionComponent implements OnInit, OnDestroy {
   evaluationStats(): { scored: number; pending: number; failed: number } {
     const evals = Object.values(this.evaluations());
     return {
-      scored: evals.filter(e => e.status === 'scored').length,
-      pending: evals.filter(e => e.status === 'pending').length,
-      failed: evals.filter(e => e.status === 'failed').length,
+      scored: evals.filter((e) => e.status === 'scored').length,
+      pending: evals.filter((e) => e.status === 'pending').length,
+      failed: evals.filter((e) => e.status === 'failed').length,
     };
   }
 
@@ -237,7 +249,8 @@ export class SessionComponent implements OnInit, OnDestroy {
     if (!s || !this.isAdmin) return;
     this.evaluationsLoading.set(true);
 
-    this.sessionService.getEvaluations(s.sessionId, this.apiKey)
+    this.sessionService
+      .getEvaluations(s.sessionId, this.apiKey)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (evals) => {
@@ -259,7 +272,8 @@ export class SessionComponent implements OnInit, OnDestroy {
     if (!s || !this.isAdmin) return;
     this.scoringTriggering.set(true);
 
-    this.sessionService.retriggerScoring(s.sessionId, this.apiKey)
+    this.sessionService
+      .retriggerScoring(s.sessionId, this.apiKey)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: () => {
@@ -290,7 +304,7 @@ export class SessionComponent implements OnInit, OnDestroy {
     if (!s) return null;
 
     const questionsWithCriteria = s.questions.filter(
-      q => q.evaluationCriteria && q.evaluationCriteria.length > 0
+      (q) => q.evaluationCriteria && q.evaluationCriteria.length > 0,
     );
     if (questionsWithCriteria.length === 0) return null;
 
@@ -311,7 +325,8 @@ export class SessionComponent implements OnInit, OnDestroy {
   }
 
   private loadSession(): void {
-    this.sessionService.getSession(this.token)
+    this.sessionService
+      .getSession(this.token)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (detail) => {

@@ -25,8 +25,8 @@ declare const monaco: any;
         width: 100%;
         height: 100%;
         min-height: 300px;
-        border: 1px solid #e0e0e0;
-        border-radius: 6px;
+        border: 1px solid var(--editor-border);
+        border-radius: var(--editor-radius);
         overflow: hidden;
       }
     `,

@@ -15,19 +15,12 @@ npm run watch      # Build en mode watch (développement)
 npx prettier --write <fichiers>  # Formatage (config dans package.json)
 ```
 
-### Monaco Editor
-
-- Les assets Monaco sont copiés depuis `node_modules/monaco-editor/min/vs` vers `assets/monaco/vs` via `angular.json`
-- Chargement dynamique via AMD loader (pas ESM)
-
-Pas de framework de tests configuré (les schematics Angular ont `skipTests: true` pour tous les types de fichiers).
-
 ## Stack technique
 
 - **Angular 21** avec standalone components (pas de NgModules)
 - **TypeScript 5.9** en mode strict
 - **SCSS** pour les styles (inline par défaut via schematics, sauf `SessionComponent` qui utilise un fichier externe)
-- **Monaco Editor** chargé dynamiquement via AMD loader (`assets/monaco/vs`)
+- **Monaco Editor** chargé dynamiquement via AMD loader — assets copiés depuis `node_modules/monaco-editor/min/vs` vers `assets/monaco/vs` via `angular.json` (pas ESM)
 - **RxJS** pour la communication HTTP
 - **Prettier** configuré dans `package.json` (100 chars, single quotes, parser angular pour HTML)
 
@@ -38,7 +31,7 @@ doc/
 ├── GUIDE_DEV_LOCAL.md               # Guide de démarrage local + commandes curl pour créer des sessions de test
 src/
 ├── main.ts                          # Bootstrap avec standalone App
-├── styles.scss                      # Reset CSS global
+├── styles.scss                      # Reset CSS global + design tokens (--editor-*)
 ├── app/
 │   ├── app.ts                       # Composant racine (router-outlet uniquement)
 │   ├── app.config.ts                # Providers : router, httpClient
@@ -46,6 +39,7 @@ src/
 │   ├── services/
 │   │   └── session.service.ts       # Client HTTP pour l'API sessions (listing admin + candidat)
 │   ├── components/
+│   │   ├── answer-display/          # Facade : branche vers code-editor ou text-answer selon answerType
 │   │   ├── code-editor/             # Wrapper Monaco Editor (chargement AMD dynamique)
 │   │   └── text-answer/             # Textarea Material pour les questions non-code
 │   └── pages/
@@ -100,3 +94,10 @@ src/
 - Gestion du state local avec Angular Signals (`signal()`, `computed()`)
 - Pas de store global (NgRx) — état local dans le composant de page
 - Proxy de développement configuré dans `proxy.conf.json` (toutes les requêtes `/api` → `localhost:8080`)
+
+## Gotchas
+
+- **Pas de tests** : `skipTests: true` dans tous les schematics Angular, pas de framework de tests configuré. Déviation assumée par rapport au CLAUDE.md global (TDD).
+- **Pas d'ESLint** : seul Prettier est configuré. Lancer `npx prettier --write` avant de committer.
+- **`noPropertyAccessFromIndexSignature`** : activé dans `tsconfig.json` — accéder aux propriétés d'un `Record<string, X>` avec `obj['key']`, pas `obj.key`.
+- **Monaco `declare const`** : la global `monaco` est déclarée via `declare const monaco: any` dans chaque composant qui l'utilise (pas de typings).
