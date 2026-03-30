@@ -15,7 +15,6 @@ import { Component, input, output } from '@angular/core';
         [placeholder]="placeholder()"
         [attr.aria-label]="ariaLabel()"
         (input)="onInput($event)"
-        rows="8"
       ></textarea>
     </div>
   `,
@@ -33,30 +32,36 @@ import { Component, input, output } from '@angular/core';
         height: 100%;
         min-height: 300px;
         padding: 16px;
-        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        font-family:
+          'Segoe UI',
+          system-ui,
+          -apple-system,
+          sans-serif;
         font-size: 15px;
         line-height: 1.6;
-        color: #1e293b;
-        background: #ffffff;
-        border: 1px solid #e0e0e0;
-        border-radius: 6px;
+        color: var(--editor-text);
+        background: var(--editor-bg);
+        border: 1px solid var(--editor-border);
+        border-radius: var(--editor-radius);
         resize: vertical;
-        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        transition:
+          border-color 0.2s ease,
+          box-shadow 0.2s ease;
         outline: none;
       }
 
       .text-answer__input::placeholder {
-        color: #94a3b8;
+        color: var(--editor-placeholder);
       }
 
       .text-answer__input:focus {
-        border-color: #2563eb;
-        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        border-color: var(--editor-focus-border);
+        box-shadow: 0 0 0 3px var(--editor-focus-ring);
       }
 
       .text-answer.readonly .text-answer__input {
-        background: #f8fafc;
-        color: #475569;
+        background: var(--editor-readonly-bg);
+        color: var(--editor-readonly-text);
         cursor: default;
         resize: none;
       }

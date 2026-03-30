@@ -50,15 +50,15 @@
           <h3>Instructions</h3>
           <ul>
             <li>Répondez à chaque question dans l'éditeur approprié (code ou texte libre).</li>
-            <li>Les questions de code disposent de la coloration syntaxique et de l'auto-complétion.</li>
+            <li>
+              Les questions de code disposent de la coloration syntaxique et de l'auto-complétion.
+            </li>
             <li>Vos réponses sont sauvegardées automatiquement quand vous changez de question.</li>
             <li>Le quiz se termine automatiquement à la fin du temps imparti.</li>
           </ul>
         </div>
 
-        <button class="btn btn-primary btn-start" (click)="startQuiz()">
-          Commencer le quiz
-        </button>
+        <button class="btn btn-primary btn-start" (click)="startQuiz()">Commencer le quiz</button>
       </div>
     </div>
   }
@@ -95,9 +95,10 @@
                 class="question-btn"
                 [ngClass]="{
                   active: i === currentQuestionIndex(),
-                  answered: isQuestionAnswered(q.questionId)
+                  answered: isQuestionAnswered(q.questionId),
                 }"
-                (click)="goToQuestion(i)">
+                (click)="goToQuestion(i)"
+              >
                 <span class="question-num">{{ i + 1 }}</span>
                 <span class="question-tech">{{ q.technology }}</span>
               </button>
@@ -134,37 +135,27 @@
             </div>
 
             <div class="editor-wrapper">
-              @if (q.answerType === 'code') {
-                <app-code-editor
-                  [language]="q.technology"
-                  [value]="answers()[q.questionId] ?? ''"
-                  (valueChange)="onAnswerChange(q.questionId, $event)"
-                />
-              } @else {
-                <app-text-answer
-                  [value]="answers()[q.questionId] ?? ''"
-                  (valueChange)="onAnswerChange(q.questionId, $event)"
-                />
-              }
+              <app-answer-display
+                [answerType]="q.answerType"
+                [language]="q.technology"
+                [value]="answers()[q.questionId] ?? ''"
+                (valueChange)="onAnswerChange(q.questionId, $event)"
+              />
             </div>
 
             <div class="question-actions">
               <button
                 class="btn btn-secondary"
                 [disabled]="currentQuestionIndex() === 0"
-                (click)="previousQuestion()">
+                (click)="previousQuestion()"
+              >
                 Précédente
               </button>
 
               @if (currentQuestionIndex() < s.questions.length - 1) {
-                <button class="btn btn-primary" (click)="nextQuestion()">
-                  Suivante
-                </button>
+                <button class="btn btn-primary" (click)="nextQuestion()">Suivante</button>
               } @else {
-                <button
-                  class="btn btn-success"
-                  [disabled]="submitting()"
-                  (click)="completeQuiz()">
+                <button class="btn btn-success" [disabled]="submitting()" (click)="completeQuiz()">
                   @if (submitting()) {
                     Envoi en cours...
                   } @else {
@@ -183,11 +174,65 @@
   @if (s.status === 'completed') {
     <div class="review-layout">
       <header class="review-header">
-        <h1>{{ s.quiz.title }} — Résultats</h1>
+        <div class="review-header-top">
+          <h1>{{ s.quiz.title }} — Résultats</h1>
+          @if (isAdmin && effectiveGlobalScore(); as score) {
+            <div
+              class="global-score"
+              [ngClass]="{
+                'score-low': score < 40,
+                'score-medium': score >= 40 && score < 70,
+                'score-high': score >= 70,
+              }"
+            >
+              <span class="score-value">{{ score }}%</span>
+              <span class="score-label">Score IA</span>
+            </div>
+          } @else if (globalScore(); as score) {
+            <div
+              class="global-score"
+              [ngClass]="{
+                'score-low': score < 40,
+                'score-medium': score >= 40 && score < 70,
+                'score-high': score >= 70,
+              }"
+            >
+              <span class="score-value">{{ score }}%</span>
+              <span class="score-label">Score manuel</span>
+            </div>
+          }
+        </div>
         <div class="review-meta">
-          <span>Candidat : <strong>{{ s.candidateName }}</strong></span>
+          <span
+            >Candidat : <strong>{{ s.candidateName }}</strong></span
+          >
           @if (s.completedAt) {
-            <span>Terminé le {{ s.completedAt | date:'dd/MM/yyyy HH:mm' }}</span>
+            <span>Terminé le {{ s.completedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+          }
+          @if (isAdmin) {
+            <span class="admin-actions">
+              @if (evaluationsLoading()) {
+                <span class="badge pending">Chargement scores...</span>
+              } @else {
+                @if (evaluationStats().pending > 0) {
+                  <span class="badge pending">{{ evaluationStats().pending }} en cours</span>
+                  <button class="btn btn-sm" (click)="loadEvaluations()">Rafraîchir</button>
+                }
+                @if (evaluationStats().failed > 0) {
+                  <button
+                    class="btn btn-sm btn-warning"
+                    [disabled]="scoringTriggering()"
+                    (click)="retriggerScoring()"
+                  >
+                    @if (scoringTriggering()) {
+                      Relance...
+                    } @else {
+                      Relancer {{ evaluationStats().failed }} échec(s)
+                    }
+                  </button>
+                }
+              }
+            </span>
           }
         </div>
       </header>
@@ -215,18 +260,12 @@
                 <h4>Réponse du candidat</h4>
                 @if (q.candidateAnswer) {
                   <div class="editor-review">
-                    @if (q.answerType === 'code') {
-                      <app-code-editor
-                        [language]="q.technology"
-                        [value]="q.candidateAnswer"
-                        [readOnly]="true"
-                      />
-                    } @else {
-                      <app-text-answer
-                        [value]="q.candidateAnswer"
-                        [readOnly]="true"
-                      />
-                    }
+                    <app-answer-display
+                      [answerType]="q.answerType"
+                      [language]="q.technology"
+                      [value]="q.candidateAnswer"
+                      [readOnly]="true"
+                    />
                   </div>
                 } @else {
                   <p class="no-answer">Aucune réponse soumise</p>
@@ -236,26 +275,104 @@
               <div class="answer-block expected">
                 <h4>Réponse attendue</h4>
                 <div class="editor-review">
-                  @if (q.answerType === 'code') {
-                    <app-code-editor
-                      [language]="q.technology"
-                      [value]="q.expectedAnswer"
-                      [readOnly]="true"
-                    />
-                  } @else {
-                    <app-text-answer
-                      [value]="q.expectedAnswer"
-                      [readOnly]="true"
-                    />
-                  }
+                  <app-answer-display
+                    [answerType]="q.answerType"
+                    [language]="q.technology"
+                    [value]="q.expectedAnswer"
+                    [readOnly]="true"
+                  />
                 </div>
                 @if (q.explanation) {
-                  <div class="explanation">
-                    <strong>Explication :</strong> {{ q.explanation }}
-                  </div>
+                  <div class="explanation"><strong>Explication :</strong> {{ q.explanation }}</div>
                 }
               </div>
             </div>
+
+            <!-- Score IA et feedback -->
+            @if (isAdmin && getEvaluation(q.questionId); as evaluation) {
+              <div class="ai-score-block">
+                <div class="ai-score-header">
+                  <div class="ai-score-badges">
+                    @if (evaluation.status === 'scored') {
+                      <span
+                        class="badge ai-badge"
+                        [ngClass]="{
+                          'score-low': (evaluation.aiScore ?? 0) < 40,
+                          'score-medium':
+                            (evaluation.aiScore ?? 0) >= 40 && (evaluation.aiScore ?? 0) < 70,
+                          'score-high': (evaluation.aiScore ?? 0) >= 70,
+                        }"
+                        >IA : {{ evaluation.aiScore }}%</span
+                      >
+                      @if (evaluation.scoreSource === 'interviewer') {
+                        <span
+                          class="badge interviewer-badge"
+                          [ngClass]="{
+                            'score-low': (evaluation.interviewerScore ?? 0) < 40,
+                            'score-medium':
+                              (evaluation.interviewerScore ?? 0) >= 40 &&
+                              (evaluation.interviewerScore ?? 0) < 70,
+                            'score-high': (evaluation.interviewerScore ?? 0) >= 70,
+                          }"
+                          >Interviewer : {{ evaluation.interviewerScore }}%</span
+                        >
+                      }
+                    } @else if (evaluation.status === 'pending') {
+                      <span class="badge pending">Scoring en cours...</span>
+                    } @else if (evaluation.status === 'failed') {
+                      <span class="badge failed">Échec scoring</span>
+                    }
+                  </div>
+                </div>
+                @if (evaluation.aiFeedback) {
+                  <div class="ai-feedback">{{ evaluation.aiFeedback }}</div>
+                }
+              </div>
+            }
+
+            <!-- Grille d'evaluation -->
+            @if (q.evaluationCriteria && q.evaluationCriteria.length > 0) {
+              <div class="evaluation-grid">
+                <div class="evaluation-header">
+                  <h4>Grille d'évaluation</h4>
+                  @if (questionScore(q); as score) {
+                    <span
+                      class="question-score"
+                      [ngClass]="{
+                        'score-low': score < 40,
+                        'score-medium': score >= 40 && score < 70,
+                        'score-high': score >= 70,
+                      }"
+                      >{{ score }}%</span
+                    >
+                  }
+                </div>
+                <div class="criteria-list">
+                  @for (criterion of q.evaluationCriteria; track $index) {
+                    <label
+                      class="criterion"
+                      [ngClass]="{ checked: isCriterionChecked(q.questionId, $index) }"
+                    >
+                      <input
+                        type="checkbox"
+                        [checked]="isCriterionChecked(q.questionId, $index)"
+                        (change)="toggleCriterion(q.questionId, $index)"
+                      />
+                      <span class="criterion-weight">
+                        @for (dot of [1, 2, 3]; track dot) {
+                          @if (dot <= criterion.weight) {
+                            <span class="dot filled"></span>
+                          } @else {
+                            <span class="dot"></span>
+                          }
+                        }
+                      </span>
+                      <span class="criterion-label">{{ criterion.label }}</span>
+                    </label>
+                  }
+                </div>
+              </div>
+            }
           </div>
         }
       </div>
